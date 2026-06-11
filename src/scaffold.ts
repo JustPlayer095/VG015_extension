@@ -4,7 +4,9 @@ import * as path from "path";
 /* Генерация проекта из встроенного каркаса. Чистый модуль — без vscode. */
 
 export function isValidProjectName(name: string): boolean {
-  return /^[A-Za-z0-9_-]+$/.test(name);
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) return false;
+  /* зарезервированные имена Windows — папку так назвать нельзя */
+  return !/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(name);
 }
 
 export function copyDirSync(src: string, dest: string): void {

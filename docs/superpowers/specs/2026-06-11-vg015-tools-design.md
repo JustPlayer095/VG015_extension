@@ -132,6 +132,24 @@ ToolsConfig получает готовые пути: `runMakePs1`, `runOpenocdP
 (contributes.configuration, секция workproject) — без этого VS Code
 запрещает запись через API.
 
+## Создание проекта и встроенный загрузчик (дополнение 2026-06-11, №2)
+
+VSIX несёт `templates/`:
+- `skeleton/` — минимальный рабочий проект: `makefile` (копия проверенного
+  vg015/makefile: wildcard-исходники, дефайны SYSCLK/RETARGET, mkdir для
+  Windows, линк под загрузчик `k1921vg015_flash_bl.ld`), `main.c`
+  (SystemInit + пустой цикл), `device/` и `plib/` (чиповый слой из репы
+  прошивки — связка с загрузчиком и ldscript проверена);
+- `bootloader.elf` — собранный загрузчик для JTAG-прошивки чистого чипа.
+
+Действия в панели:
+- «Создать проект» (доступно всегда): имя через inputBox (латиница, цифры,
+  -_), папка `<workspace>/<имя>` (отказ, если существует), копирование
+  skeleton, установка vg015-tools.appDir/appName = имя, дозапись
+  workproject-дефолтов при отсутствии, refresh.
+- «Прошить встроенный загрузчик» (требует SDK): ensureOpenOcd + gdb batch
+  load `templates/bootloader.elf` — оживление чистого чипа без сборки.
+
 ## Вне объёма (потом)
 
 Прогресс-бар OSDP-заливки, UART-монитор, публикация в Marketplace,

@@ -14,6 +14,9 @@ describe("scaffold", () => {
     expect(isValidProjectName("плохое имя")).toBe(false);
     expect(isValidProjectName("a b")).toBe(false);
     expect(isValidProjectName("")).toBe(false);
+    expect(isValidProjectName("CON")).toBe(false);
+    expect(isValidProjectName("com3")).toBe(false);
+    expect(isValidProjectName("console")).toBe(true);
   });
 
   it("копирует дерево рекурсивно", () => {
