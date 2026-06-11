@@ -30,14 +30,43 @@
       { "command": "vg015Tools.refresh", "title": "VG015: Обновить панель" },
       { "command": "vg015Tools.initWorkspace", "title": "VG015: Создать настройки workproject" }
     ],
-    "configuration": {
-      "title": "VG015 Tools",
-      "properties": {
-        "vg015-tools.appDir": { "type": "string", "default": "vg015", "description": "Папка проекта приложения относительно workspace" },
-        "vg015-tools.appName": { "type": "string", "default": "vg015", "description": "Имя выходного файла без расширения" },
-        "vg015-tools.buildBeforeFlash": { "type": "boolean", "default": true, "description": "Собирать приложение перед прошивкой" }
+    "configuration": [
+      {
+        "title": "VG015 Tools",
+        "properties": {
+          "vg015-tools.appDir": { "type": "string", "default": "vg015", "description": "Папка проекта приложения относительно workspace" },
+          "vg015-tools.appName": { "type": "string", "default": "vg015", "description": "Имя выходного файла без расширения" },
+          "vg015-tools.buildBeforeFlash": { "type": "boolean", "default": true, "description": "Собирать приложение перед прошивкой" }
+        }
+      },
+      {
+        "title": "workproject",
+        "properties": {
+          "workproject.makeExe": { "type": "string", "default": "${env:MAKE_EXE}", "description": "Путь к make" },
+          "workproject.compilerPath": { "type": "string", "default": "${env:COMPILER_PATH}", "description": "Папка bin компилятора" },
+          "workproject.prefix": { "type": "string", "default": "riscv64-unknown-elf-", "description": "Префикс тулчейна" },
+          "workproject.march": { "type": "string", "default": "rv32imfc_zicsr", "description": "-march" },
+          "workproject.mabi": { "type": "string", "default": "ilp32f", "description": "-mabi" },
+          "workproject.optimisation": { "type": "string", "default": "-O0", "description": "Флаг оптимизации" },
+          "workproject.openocdExe": { "type": "string", "default": "${env:OPENOCD_EXE}", "description": "Путь к openocd" },
+          "workproject.openocdScriptsRoot": { "type": "string", "default": "${env:OPENOCD_SCRIPTS_ROOT}", "description": "Каталог скриптов OpenOCD" },
+          "workproject.openocdInterfaceCfg": { "type": "string", "default": "./interface/jlink.cfg", "description": "Interface cfg" },
+          "workproject.openocdTargetCfg": { "type": "string", "default": "./target/k1921vg015.cfg", "description": "Target cfg" },
+          "workproject.openocdInitCmd": { "type": "string", "default": "init;halt", "description": "Команда инициализации OpenOCD" },
+          "workproject.gdbExe": { "type": "string", "default": "${env:GDB_EXE}", "description": "Путь к gdb" },
+          "workproject.objcopyExe": { "type": "string", "default": "${env:OBJCOPY_EXE}", "description": "Путь к objcopy" },
+          "workproject.pythonExe": { "type": "string", "default": "python", "description": "Python для скриптов прошивки" },
+          "workproject.bootPort": { "type": "string", "default": "auto", "description": "COM-порт загрузчика" },
+          "workproject.bootBaud": { "type": "string", "default": "115200", "description": "Скорость загрузчика" },
+          "workproject.bootTimeout": { "type": "string", "default": "30", "description": "Таймаут загрузчика, с" },
+          "workproject.osdpPort": { "type": "string", "default": "auto", "description": "COM-порт OSDP" },
+          "workproject.osdpPortFilter": { "type": "string", "default": "CH340|CP210|FTDI|USB", "description": "Фильтр автопоиска порта" },
+          "workproject.osdpBaud": { "type": "string", "default": "115200", "description": "Скорость OSDP" },
+          "workproject.osdpAddr": { "type": "string", "default": "1", "description": "Адрес PD" },
+          "workproject.osdpFrag": { "type": "string", "default": "200", "description": "Размер фрагмента FILETRANSFER" }
+        }
       }
-    }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "node esbuild.js",
