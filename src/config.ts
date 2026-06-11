@@ -1,6 +1,18 @@
 import * as vscode from "vscode";
+import * as fs from "fs";
 export { expandVars } from "./expand";
 import { expandVars } from "./expand";
+import { resolveScripts, ScriptPaths } from "./resolve";
+
+let g_extensionRoot = "";
+
+export function setExtensionRoot(p: string): void {
+  g_extensionRoot = p;
+}
+
+export function extensionRoot(): string {
+  return g_extensionRoot;
+}
 
 export interface ToolsConfig {
   workspaceFolder: string;
@@ -21,6 +33,7 @@ export interface ToolsConfig {
   makeExe: string;
   compilerPath: string;
   openocdExe: string;
+  scripts: ScriptPaths;
 }
 
 export function workspaceRoot(): string | undefined {
@@ -63,6 +76,7 @@ export function readConfig(): ToolsConfig | undefined {
     makeExe: wp("makeExe", root),
     compilerPath: wp("compilerPath", root),
     openocdExe: wp("openocdExe", root),
+    scripts: resolveScripts(root, g_extensionRoot, (p) => fs.existsSync(p)),
   };
 }
 

@@ -16,7 +16,7 @@ function q(s: string): string {
 function makePart(c: ToolsConfig, dir: string, target?: string): string {
   const t = target ? ` -TargetName ${q(target)}` : "";
   return (
-    `& ${q(`${c.workspaceFolder}/tools/run_make.ps1`)} -WorkingDirectory ${q(dir)}${t}; ` +
+    `& ${q(c.scripts.runMakePs1)} -WorkingDirectory ${q(dir)}${t}; ` +
     `if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`
   );
 }
@@ -32,7 +32,7 @@ export function buildBootloaderCmd(c: ToolsConfig): string {
 export function flashBootCmd(c: ToolsConfig): string {
   const bin = `${c.workspaceFolder}/${c.appDir}/build/${c.appName}.bin`;
   const flash =
-    `& ${q(c.pythonExe)} ${q(`${c.workspaceFolder}/bootloader/boot.py`)} ` +
+    `& ${q(c.pythonExe)} ${q(c.scripts.bootPy)} ` +
     `'--port' ${q(c.bootPort)} '--bin' ${q(bin)} ` +
     `'--baud' ${q(c.bootBaud)} '--timeout' ${q(c.bootTimeout)}; exit $LASTEXITCODE`;
   return c.buildBeforeFlash
@@ -43,7 +43,7 @@ export function flashBootCmd(c: ToolsConfig): string {
 export function flashOsdpCmd(c: ToolsConfig): string {
   const bin = `${c.workspaceFolder}/${c.appDir}/build/${c.appName}.bin`;
   const flash =
-    `& ${q(c.pythonExe)} ${q(`${c.workspaceFolder}/tools/osdp_filetransfer.py`)} ` +
+    `& ${q(c.pythonExe)} ${q(c.scripts.osdpFtPy)} ` +
     `'--port' ${q(c.osdpPort)} '--baud' ${q(c.osdpBaud)} ` +
     `'--addr' ${q(c.osdpAddr)} '--frag' ${q(c.osdpFrag)} ${q(bin)}; exit $LASTEXITCODE`;
   return c.buildBeforeFlash
@@ -68,7 +68,7 @@ export function gdbFlashBootloaderArgs(c: ToolsConfig): string[] {
 
 export function openocdCmd(c: ToolsConfig): string {
   return (
-    `& ${q(`${c.workspaceFolder}/tools/run_openocd.ps1`)} ` +
+    `& ${q(c.scripts.runOpenocdPs1)} ` +
     `-WorkingDirectory ${q(c.workspaceFolder)} ` +
     `-InterfaceCfg ${q(c.openocdInterfaceCfg)} -TargetCfg ${q(c.openocdTargetCfg)}`
   );

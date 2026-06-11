@@ -21,6 +21,13 @@ const cfg: ToolsConfig = {
   makeExe: "make.exe",
   compilerPath: "C:\\gcc\\bin",
   openocdExe: "openocd.exe",
+  scripts: {
+    runMakePs1: "C:\\ws/tools/run_make.ps1",
+    runOpenocdPs1: "C:\\ws/tools/run_openocd.ps1",
+    bootPy: "C:\\ws/bootloader/boot.py",
+    osdpFtPy: "C:\\ws/tools/osdp_filetransfer.py",
+    source: "workspace" as const,
+  },
 };
 
 describe("command builders", () => {

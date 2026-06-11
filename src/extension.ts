@@ -8,7 +8,7 @@ import {
   gdbFlashBootloaderArgs,
   openocdCmd,
 } from "./actions";
-import { readConfig, ToolsConfig, writeWorkprojectDefaults } from "./config";
+import { readConfig, setExtensionRoot, ToolsConfig, writeWorkprojectDefaults } from "./config";
 import { installSdk } from "./sdk";
 import { Vg015Tree } from "./tree";
 
@@ -97,6 +97,7 @@ function withCfg(fn: (cfg: ToolsConfig) => unknown): () => unknown {
 }
 
 export function activate(context: vscode.ExtensionContext): void {
+  setExtensionRoot(context.extensionPath);
   const tree = new Vg015Tree();
   context.subscriptions.push(
     vscode.window.registerTreeDataProvider("vg015Tools", tree),

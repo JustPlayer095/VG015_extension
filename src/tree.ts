@@ -1,5 +1,7 @@
+import * as path from "path";
+import * as fs from "fs";
 import * as vscode from "vscode";
-import { readConfig } from "./config";
+import { readConfig, extensionRoot } from "./config";
 import { sdkInstalled } from "./sdk";
 
 interface ActionDef {
@@ -92,6 +94,37 @@ export class Vg015Tree implements vscode.TreeDataProvider<Node> {
     );
     status.iconPath = new vscode.ThemeIcon(installed ? "check" : "circle-slash");
 
-    return [actions, settings, status];
+    const src = cfg.scripts.source;
+    const srcLabel =
+      src === "workspace" ? "workspace" : src === "bundled" ? "встроенные" : "смешанные";
+    let drift = "";
+    if (src !== "bundled") {
+      /* workspace-скрипт отличается от встроенного -> сигнал обновить VSIX */
+      try {
+        const pairs: [string, string][] = [
+          [cfg.scripts.runMakePs1, "run_make.ps1"],
+          [cfg.scripts.runOpenocdPs1, "run_openocd.ps1"],
+          [cfg.scripts.bootPy, "boot.py"],
+          [cfg.scripts.osdpFtPy, "osdp_filetransfer.py"],
+        ];
+        for (const [used, bundledName] of pairs) {
+          const bundled = path.join(extensionRoot(), "scripts", bundledName);
+          if (
+            used !== bundled &&
+            fs.existsSync(bundled) &&
+            !fs.readFileSync(used).equals(fs.readFileSync(bundled))
+          ) {
+            drift = " · отличаются от встроенных";
+            break;
+          }
+        }
+      } catch {
+        /* нечитаемый файл — не валим панель */
+      }
+    }
+    const scriptsNode = new Node(`Скрипты: ${srcLabel}${drift}`);
+    scriptsNode.iconPath = new vscode.ThemeIcon("file-code");
+
+    return [actions, settings, status, scriptsNode];
   }
 }
