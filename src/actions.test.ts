@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import { buildAppCmd, flashBootCmd, flashOsdpCmd, gdbFlashBootloaderArgs } from "./actions";
+import type { ToolsConfig } from "./config";
+
+const cfg: ToolsConfig = {
+  workspaceFolder: "C:\\ws",
+  appDir: "vg015",
+  appName: "vg015",
+  buildBeforeFlash: true,
+  pythonExe: "python",
+  gdbExe: "C:\\gcc\\bin\\gdb.exe",
+  bootPort: "auto",
+  bootBaud: "115200",
+  bootTimeout: "30",
+  osdpPort: "COM5",
+  osdpBaud: "115200",
+  osdpAddr: "1",
+  osdpFrag: "200",
+  openocdInterfaceCfg: "./interface/jlink.cfg",
+  openocdTargetCfg: "./target/k1921vg015.cfg",
+  makeExe: "make.exe",
+  compilerPath: "C:\\gcc\\bin",
+  openocdExe: "openocd.exe",
+};
+
+describe("command builders", () => {
+  it("buildAppCmd зовёт run_make.ps1 с папкой приложения", () => {
+    const c = buildAppCmd(cfg);
+    expect(c).toContain("run_make.ps1");
+    expect(c).toContain("C:\\ws/vg015");
+  });
+
+  it("flashBootCmd: с buildBeforeFlash содержит make и boot.py", () => {
+    const c = flashBootCmd(cfg);
+    expect(c).toContain("run_make.ps1");
+    expect(c).toContain("boot.py");
+    expect(c).toContain("--port' 'auto'");
+  });
+
+  it("flashBootCmd: без сборки make отсутствует", () => {
+    const c = flashBootCmd({ ...cfg, buildBeforeFlash: false });
+    expect(c).not.toContain("run_make.ps1");
+  });
+
+  it("flashOsdpCmd содержит osdp_filetransfer.py и порт", () => {
+    const c = flashOsdpCmd(cfg);
+    expect(c).toContain("osdp_filetransfer.py");
+    expect(c).toContain("COM5");
+  });
+
+  it("gdbFlashBootloaderArgs: elf и load в батче", () => {
+    const a = gdbFlashBootloaderArgs(cfg);
+    expect(a[0]).toContain("bootloader.elf");
+    expect(a).toContain("-ex=load");
+  });
+});
