@@ -36,6 +36,8 @@ function wp(key: string, root: string): string {
 export function readConfig(): ToolsConfig | undefined {
   const root = workspaceRoot();
   if (!root) return undefined;
+  /* Намеренно только workspace-уровень: workproject.* — конфигурация
+   * конкретного проекта, глобальные значения не считаются настройкой. */
   const probe = vscode.workspace
     .getConfiguration("workproject")
     .inspect<string>("pythonExe");
