@@ -8,10 +8,15 @@ function ps(parts: string[]): string {
   return parts.join("; ");
 }
 
+/* PowerShell: одиночная кавычка внутри '...' экранируется удвоением. */
+function q(s: string): string {
+  return `'${s.replace(/'/g, "''")}'`;
+}
+
 function makePart(c: ToolsConfig, dir: string, target?: string): string {
-  const t = target ? ` -TargetName '${target}'` : "";
+  const t = target ? ` -TargetName ${q(target)}` : "";
   return (
-    `& '${c.workspaceFolder}/tools/run_make.ps1' -WorkingDirectory '${dir}'${t}; ` +
+    `& ${q(`${c.workspaceFolder}/tools/run_make.ps1`)} -WorkingDirectory ${q(dir)}${t}; ` +
     `if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }`
   );
 }
@@ -27,9 +32,9 @@ export function buildBootloaderCmd(c: ToolsConfig): string {
 export function flashBootCmd(c: ToolsConfig): string {
   const bin = `${c.workspaceFolder}/${c.appDir}/build/${c.appName}.bin`;
   const flash =
-    `& '${c.pythonExe}' '${c.workspaceFolder}/bootloader/boot.py' ` +
-    `'--port' '${c.bootPort}' '--bin' '${bin}' ` +
-    `'--baud' '${c.bootBaud}' '--timeout' '${c.bootTimeout}'; exit $LASTEXITCODE`;
+    `& ${q(c.pythonExe)} ${q(`${c.workspaceFolder}/bootloader/boot.py`)} ` +
+    `'--port' ${q(c.bootPort)} '--bin' ${q(bin)} ` +
+    `'--baud' ${q(c.bootBaud)} '--timeout' ${q(c.bootTimeout)}; exit $LASTEXITCODE`;
   return c.buildBeforeFlash
     ? ps([makePart(c, `${c.workspaceFolder}/${c.appDir}`, c.appName), flash])
     : flash;
@@ -38,9 +43,9 @@ export function flashBootCmd(c: ToolsConfig): string {
 export function flashOsdpCmd(c: ToolsConfig): string {
   const bin = `${c.workspaceFolder}/${c.appDir}/build/${c.appName}.bin`;
   const flash =
-    `& '${c.pythonExe}' '${c.workspaceFolder}/tools/osdp_filetransfer.py' ` +
-    `'--port' '${c.osdpPort}' '--baud' '${c.osdpBaud}' ` +
-    `'--addr' '${c.osdpAddr}' '--frag' '${c.osdpFrag}' '${bin}'; exit $LASTEXITCODE`;
+    `& ${q(c.pythonExe)} ${q(`${c.workspaceFolder}/tools/osdp_filetransfer.py`)} ` +
+    `'--port' ${q(c.osdpPort)} '--baud' ${q(c.osdpBaud)} ` +
+    `'--addr' ${q(c.osdpAddr)} '--frag' ${q(c.osdpFrag)} ${q(bin)}; exit $LASTEXITCODE`;
   return c.buildBeforeFlash
     ? ps([makePart(c, `${c.workspaceFolder}/${c.appDir}`, c.appName), flash])
     : flash;
@@ -63,8 +68,8 @@ export function gdbFlashBootloaderArgs(c: ToolsConfig): string[] {
 
 export function openocdCmd(c: ToolsConfig): string {
   return (
-    `& '${c.workspaceFolder}/tools/run_openocd.ps1' ` +
-    `-WorkingDirectory '${c.workspaceFolder}' ` +
-    `-InterfaceCfg '${c.openocdInterfaceCfg}' -TargetCfg '${c.openocdTargetCfg}'`
+    `& ${q(`${c.workspaceFolder}/tools/run_openocd.ps1`)} ` +
+    `-WorkingDirectory ${q(c.workspaceFolder)} ` +
+    `-InterfaceCfg ${q(c.openocdInterfaceCfg)} -TargetCfg ${q(c.openocdTargetCfg)}`
   );
 }

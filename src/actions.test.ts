@@ -53,4 +53,9 @@ describe("command builders", () => {
     expect(a[0]).toContain("bootloader.elf");
     expect(a).toContain("-ex=load");
   });
+
+  it("апостроф в пути экранируется удвоением", () => {
+    const c = buildAppCmd({ ...cfg, workspaceFolder: "C:\\O'Brien" });
+    expect(c).toContain("C:\\O''Brien");
+  });
 });
