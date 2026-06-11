@@ -10,15 +10,17 @@ import AdmZip = require("adm-zip");
  * Прогресс/отмена и нотификации — у вызывающего (extension.ts). */
 
 export interface SdkComponent {
-  repo: string;
+  repo: string;    /* репозиторий gitflic */
+  branch: string;  /* ветка со срезом компонента */
+  dir: string;     /* папка в ~/.niiet_aspect */
   /* файл, существование которого означает "компонент установлен" */
   probe: string;
 }
 
 export const SDK_COMPONENTS: SdkComponent[] = [
-  { repo: "riscv_gcc_windows", probe: "bin/riscv64-unknown-elf-gdb.exe" },
-  { repo: "riscv_kit_windows", probe: "bin/make.exe" },
-  { repo: "k1921vg015_sdk", probe: "tools/svd/K1921VG015.svd" },
+  { repo: "vscode_toolkit", branch: "riscv_gcc_windows", dir: "riscv_gcc_windows", probe: "bin/riscv64-unknown-elf-gdb.exe" },
+  { repo: "vscode_toolkit", branch: "riscv_kit_windows", dir: "riscv_kit_windows", probe: "bin/make.exe" },
+  { repo: "k1921vg015_sdk", branch: "master", dir: "k1921vg015_sdk", probe: "tools/svd/K1921VG015.svd" },
 ];
 
 export function sdkZipUrl(repo: string, branch = "master"): string {
@@ -44,7 +46,7 @@ export function sdkEnvVars(root: string): Record<string, string> {
 
 export function sdkInstalled(root = sdkRoot()): boolean {
   return SDK_COMPONENTS.every((c) =>
-    fs.existsSync(path.join(root, c.repo, c.probe))
+    fs.existsSync(path.join(root, c.dir, c.probe))
   );
 }
 
@@ -138,23 +140,23 @@ export async function installSdk(p: InstallProgress): Promise<void> {
 
   for (const comp of SDK_COMPONENTS) {
     if (p.cancelled()) throw new Error("Отменено");
-    const zipPath = path.join(os.tmpdir(), `${comp.repo}.zip`);
+    const zipPath = path.join(os.tmpdir(), `${comp.dir}.zip`);
     let mb = 0;
-    p.report(`Скачивание ${comp.repo}...`);
+    p.report(`Скачивание ${comp.dir}...`);
     try {
-      await downloadToFile(sdkZipUrl(comp.repo), zipPath, (n) => {
+      await downloadToFile(sdkZipUrl(comp.repo, comp.branch), zipPath, (n) => {
         mb += n;
-        p.report(`Скачивание ${comp.repo}: ${(mb / 1048576).toFixed(1)} МБ`);
+        p.report(`Скачивание ${comp.dir}: ${(mb / 1048576).toFixed(1)} МБ`);
       });
-      p.report(`Распаковка ${comp.repo}...`);
-      unzipTo(zipPath, path.join(root, comp.repo));
+      p.report(`Распаковка ${comp.dir}...`);
+      unzipTo(zipPath, path.join(root, comp.dir));
     } finally {
       fs.rmSync(zipPath, { force: true });
     }
-    const probe = path.join(root, comp.repo, comp.probe);
+    const probe = path.join(root, comp.dir, comp.probe);
     if (!fs.existsSync(probe)) {
       throw new Error(
-        `${comp.repo}: после распаковки нет ${comp.probe} — проверь URL/ветку`
+        `${comp.dir}: после распаковки нет ${comp.probe} — проверь URL/ветку`
       );
     }
   }

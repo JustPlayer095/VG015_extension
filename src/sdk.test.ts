@@ -8,12 +8,16 @@ describe("sdk pure helpers", () => {
     );
   });
 
-  it("три компонента SDK", () => {
-    expect(SDK_COMPONENTS.map((c) => c.repo)).toEqual([
+  it("три компонента SDK: тулчейн — ветки vscode_toolkit", () => {
+    expect(SDK_COMPONENTS.map((c) => c.dir)).toEqual([
       "riscv_gcc_windows",
       "riscv_kit_windows",
       "k1921vg015_sdk",
     ]);
+    expect(SDK_COMPONENTS[0].repo).toBe("vscode_toolkit");
+    expect(SDK_COMPONENTS[0].branch).toBe("riscv_gcc_windows");
+    expect(SDK_COMPONENTS[2].repo).toBe("k1921vg015_sdk");
+    expect(SDK_COMPONENTS[2].branch).toBe("master");
   });
 
   it("env-переменные указывают внутрь sdkRoot", () => {
