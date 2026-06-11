@@ -1,0 +1,142 @@
+import * as fs from "fs";
+import * as https from "https";
+import * as os from "os";
+import * as path from "path";
+import { spawnSync } from "child_process";
+import AdmZip = require("adm-zip");
+
+/* Установка SDK НИИЭТ: качаем zip-срезы реп с gitflic потоком на диск,
+ * распаковываем, прописываем User env. URL как у вендорского niiet-aspect.
+ * Прогресс/отмена и нотификации — у вызывающего (extension.ts). */
+
+export interface SdkComponent {
+  repo: string;
+  /* файл, существование которого означает "компонент установлен" */
+  probe: string;
+}
+
+export const SDK_COMPONENTS: SdkComponent[] = [
+  { repo: "riscv_gcc_windows", probe: "bin/riscv64-unknown-elf-gdb.exe" },
+  { repo: "riscv_kit_windows", probe: "bin/make.exe" },
+  { repo: "k1921vg015_sdk", probe: "tools/svd/K1921VG015.svd" },
+];
+
+export function sdkZipUrl(repo: string, branch = "master"): string {
+  return `https://gitflic.ru/project/niiet/${repo}/file/downloadAll?branch=${branch}&format=zip`;
+}
+
+export function sdkRoot(): string {
+  return path.join(os.homedir(), ".niiet_aspect");
+}
+
+export function sdkEnvVars(root: string): Record<string, string> {
+  const kit = path.join(root, "riscv_kit_windows");
+  const gcc = path.join(root, "riscv_gcc_windows");
+  return {
+    MAKE_EXE: path.join(kit, "bin", "make.exe"),
+    COMPILER_PATH: path.join(gcc, "bin"),
+    OPENOCD_EXE: path.join(kit, "bin", "openocd.exe"),
+    OPENOCD_SCRIPTS_ROOT: kit,
+    GDB_EXE: path.join(gcc, "bin", "riscv64-unknown-elf-gdb.exe"),
+    OBJCOPY_EXE: path.join(gcc, "bin", "riscv64-unknown-elf-objcopy.exe"),
+  };
+}
+
+export function sdkInstalled(root = sdkRoot()): boolean {
+  return SDK_COMPONENTS.every((c) =>
+    fs.existsSync(path.join(root, c.repo, c.probe))
+  );
+}
+
+/* Скачивание потоком на диск с поддержкой redirect (gitflic отдаёт 302). */
+export function downloadToFile(
+  url: string,
+  dest: string,
+  onBytes?: (n: number) => void,
+  redirectsLeft = 5
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const file = fs.createWriteStream(dest);
+    https
+      .get(url, (res) => {
+        if (
+          res.statusCode &&
+          res.statusCode >= 300 &&
+          res.statusCode < 400 &&
+          res.headers.location
+        ) {
+          file.close();
+          fs.rmSync(dest, { force: true });
+          if (redirectsLeft === 0) return reject(new Error("Too many redirects"));
+          return resolve(
+            downloadToFile(res.headers.location, dest, onBytes, redirectsLeft - 1)
+          );
+        }
+        if (res.statusCode !== 200) {
+          file.close();
+          fs.rmSync(dest, { force: true });
+          return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
+        }
+        res.on("data", (chunk: Buffer) => onBytes?.(chunk.length));
+        res.pipe(file);
+        file.on("finish", () => file.close(() => resolve()));
+      })
+      .on("error", (err) => {
+        file.close();
+        fs.rmSync(dest, { force: true });
+        reject(err);
+      });
+  });
+}
+
+export function unzipTo(zipFile: string, targetDir: string): void {
+  fs.rmSync(targetDir, { recursive: true, force: true });
+  fs.mkdirSync(targetDir, { recursive: true });
+  new AdmZip(zipFile).extractAllTo(targetDir, true);
+}
+
+/* User-scope env через PowerShell — переживает перезапуск. */
+export function persistEnvVars(vars: Record<string, string>): void {
+  const cmds = Object.entries(vars)
+    .map(([k, v]) => `[Environment]::SetEnvironmentVariable('${k}','${v}','User')`)
+    .join("; ");
+  const r = spawnSync("powershell", ["-NoProfile", "-Command", cmds], {
+    encoding: "utf8",
+  });
+  if (r.status !== 0) {
+    throw new Error(`Не удалось прописать переменные окружения: ${r.stderr}`);
+  }
+}
+
+export interface InstallProgress {
+  report(msg: string): void;
+  cancelled(): boolean;
+}
+
+export async function installSdk(p: InstallProgress): Promise<void> {
+  const root = sdkRoot();
+  fs.mkdirSync(root, { recursive: true });
+
+  for (const comp of SDK_COMPONENTS) {
+    if (p.cancelled()) throw new Error("Отменено");
+    const zipPath = path.join(os.tmpdir(), `${comp.repo}.zip`);
+    let mb = 0;
+    p.report(`Скачивание ${comp.repo}...`);
+    await downloadToFile(sdkZipUrl(comp.repo), zipPath, (n) => {
+      mb += n;
+      p.report(`Скачивание ${comp.repo}: ${(mb / 1048576).toFixed(1)} МБ`);
+    });
+    p.report(`Распаковка ${comp.repo}...`);
+    unzipTo(zipPath, path.join(root, comp.repo));
+    fs.rmSync(zipPath, { force: true });
+    const probe = path.join(root, comp.repo, comp.probe);
+    if (!fs.existsSync(probe)) {
+      throw new Error(
+        `${comp.repo}: после распаковки нет ${comp.probe} — проверь URL/ветку`
+      );
+    }
+  }
+
+  p.report("Запись переменных окружения...");
+  persistEnvVars(sdkEnvVars(root));
+}
