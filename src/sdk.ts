@@ -32,15 +32,18 @@ export function sdkRoot(): string {
 }
 
 export function sdkEnvVars(root: string): Record<string, string> {
+  /* Форвард-слэши: пути уходят в makefile через busybox sh, который
+   * съедает '\' как escape. gcc/make/openocd/cpptools понимают '/'. */
+  const fwd = (p: string) => p.replace(/\\/g, "/");
   const kit = path.join(root, "riscv_kit_windows");
   const gcc = path.join(root, "riscv_gcc_windows");
   return {
-    MAKE_EXE: path.join(kit, "bin", "make.exe"),
-    COMPILER_PATH: path.join(gcc, "bin"),
-    OPENOCD_EXE: path.join(kit, "bin", "openocd.exe"),
-    OPENOCD_SCRIPTS_ROOT: kit,
-    GDB_EXE: path.join(gcc, "bin", "riscv64-unknown-elf-gdb.exe"),
-    OBJCOPY_EXE: path.join(gcc, "bin", "riscv64-unknown-elf-objcopy.exe"),
+    MAKE_EXE: fwd(path.join(kit, "bin", "make.exe")),
+    COMPILER_PATH: fwd(path.join(gcc, "bin")),
+    OPENOCD_EXE: fwd(path.join(kit, "bin", "openocd.exe")),
+    OPENOCD_SCRIPTS_ROOT: fwd(kit),
+    GDB_EXE: fwd(path.join(gcc, "bin", "riscv64-unknown-elf-gdb.exe")),
+    OBJCOPY_EXE: fwd(path.join(gcc, "bin", "riscv64-unknown-elf-objcopy.exe")),
   };
 }
 
