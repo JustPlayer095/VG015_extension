@@ -57,6 +57,13 @@ export function downloadToFile(
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const file = fs.createWriteStream(dest);
+    /* закрыть хендл ДО удаления файла — иначе на Windows ловим EBUSY */
+    const discard = (after: () => void) => {
+      file.close(() => {
+        fs.rmSync(dest, { force: true });
+        after();
+      });
+    };
     https
       .get(url, (res) => {
         if (
@@ -65,26 +72,25 @@ export function downloadToFile(
           res.statusCode < 400 &&
           res.headers.location
         ) {
-          file.close();
-          fs.rmSync(dest, { force: true });
-          if (redirectsLeft === 0) return reject(new Error("Too many redirects"));
-          return resolve(
-            downloadToFile(res.headers.location, dest, onBytes, redirectsLeft - 1)
+          const loc = res.headers.location;
+          res.resume();
+          if (redirectsLeft === 0) {
+            return discard(() => reject(new Error("Too many redirects")));
+          }
+          return discard(() =>
+            resolve(downloadToFile(loc, dest, onBytes, redirectsLeft - 1))
           );
         }
         if (res.statusCode !== 200) {
-          file.close();
-          fs.rmSync(dest, { force: true });
-          return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
+          res.resume();
+          return discard(() => reject(new Error(`HTTP ${res.statusCode} for ${url}`)));
         }
         res.on("data", (chunk: Buffer) => onBytes?.(chunk.length));
         res.pipe(file);
         file.on("finish", () => file.close(() => resolve()));
       })
       .on("error", (err) => {
-        file.close();
-        fs.rmSync(dest, { force: true });
-        reject(err);
+        discard(() => reject(err));
       });
   });
 }
@@ -97,8 +103,9 @@ export function unzipTo(zipFile: string, targetDir: string): void {
 
 /* User-scope env через PowerShell — переживает перезапуск. */
 export function persistEnvVars(vars: Record<string, string>): void {
+  const esc = (s: string) => s.replace(/'/g, "''");
   const cmds = Object.entries(vars)
-    .map(([k, v]) => `[Environment]::SetEnvironmentVariable('${k}','${v}','User')`)
+    .map(([k, v]) => `[Environment]::SetEnvironmentVariable('${esc(k)}','${esc(v)}','User')`)
     .join("; ");
   const r = spawnSync("powershell", ["-NoProfile", "-Command", cmds], {
     encoding: "utf8",
@@ -122,13 +129,16 @@ export async function installSdk(p: InstallProgress): Promise<void> {
     const zipPath = path.join(os.tmpdir(), `${comp.repo}.zip`);
     let mb = 0;
     p.report(`Скачивание ${comp.repo}...`);
-    await downloadToFile(sdkZipUrl(comp.repo), zipPath, (n) => {
-      mb += n;
-      p.report(`Скачивание ${comp.repo}: ${(mb / 1048576).toFixed(1)} МБ`);
-    });
-    p.report(`Распаковка ${comp.repo}...`);
-    unzipTo(zipPath, path.join(root, comp.repo));
-    fs.rmSync(zipPath, { force: true });
+    try {
+      await downloadToFile(sdkZipUrl(comp.repo), zipPath, (n) => {
+        mb += n;
+        p.report(`Скачивание ${comp.repo}: ${(mb / 1048576).toFixed(1)} МБ`);
+      });
+      p.report(`Распаковка ${comp.repo}...`);
+      unzipTo(zipPath, path.join(root, comp.repo));
+    } finally {
+      fs.rmSync(zipPath, { force: true });
+    }
     const probe = path.join(root, comp.repo, comp.probe);
     if (!fs.existsSync(probe)) {
       throw new Error(
