@@ -1,4 +1,6 @@
+import * as fs from "fs";
 import * as net from "net";
+import * as path from "path";
 import * as vscode from "vscode";
 import {
   buildAppCmd,
@@ -96,6 +98,18 @@ function withCfg(fn: (cfg: ToolsConfig) => unknown): () => unknown {
   };
 }
 
+/* Pre-flight: понятная ошибка вместо PowerShell-простыни про несуществующий путь. */
+function requireDir(cfg: ToolsConfig, rel: string, hint: string): boolean {
+  const dir = path.join(cfg.workspaceFolder, rel);
+  if (!fs.existsSync(dir)) {
+    void vscode.window.showErrorMessage(
+      `Папка ${dir} не найдена. ${hint}`
+    );
+    return false;
+  }
+  return true;
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   setExtensionRoot(context.extensionPath);
   const tree = new Vg015Tree();
@@ -106,17 +120,26 @@ export function activate(context: vscode.ExtensionContext): void {
 
     vscode.commands.registerCommand(
       "vg015Tools.buildApp",
-      withCfg((cfg) => runShellTask("Сборка приложения", buildAppCmd(cfg), cfg))
+      withCfg((cfg) => {
+        if (!requireDir(cfg, cfg.appDir, "Проверь настройку «Папка приложения» или открой проект прошивки.")) return;
+        return runShellTask("Сборка приложения", buildAppCmd(cfg), cfg);
+      })
     ),
 
     vscode.commands.registerCommand(
       "vg015Tools.flashBoot",
-      withCfg((cfg) => runShellTask("Прошивка через загрузчик", flashBootCmd(cfg), cfg))
+      withCfg((cfg) => {
+        if (cfg.buildBeforeFlash && !requireDir(cfg, cfg.appDir, "Проверь настройку «Папка приложения» или открой проект прошивки.")) return;
+        return runShellTask("Прошивка через загрузчик", flashBootCmd(cfg), cfg);
+      })
     ),
 
     vscode.commands.registerCommand(
       "vg015Tools.flashOsdp",
-      withCfg((cfg) => runShellTask("Прошивка по OSDP", flashOsdpCmd(cfg), cfg))
+      withCfg((cfg) => {
+        if (cfg.buildBeforeFlash && !requireDir(cfg, cfg.appDir, "Проверь настройку «Папка приложения» или открой проект прошивки.")) return;
+        return runShellTask("Прошивка по OSDP", flashOsdpCmd(cfg), cfg);
+      })
     ),
 
     vscode.commands.registerCommand(
@@ -128,6 +151,7 @@ export function activate(context: vscode.ExtensionContext): void {
           );
           return;
         }
+        if (!requireDir(cfg, "bootloader", "Сборка загрузчика возможна только в проекте прошивки.")) return;
         const buildExit = await runShellTaskAndWait("Сборка загрузчика", buildBootloaderCmd(cfg), cfg);
         if (buildExit !== 0) return; /* ошибка уже показана обработчиком onDidEndTaskProcess */
         if (!(await ensureOpenOcd(cfg))) return;
