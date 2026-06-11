@@ -38,6 +38,22 @@ function runProcessTask(name: string, exe: string, args: string[], cfg: ToolsCon
   return vscode.tasks.executeTask(task);
 }
 
+/* executeTask резолвится на СТАРТЕ задачи; для цепочек ждём завершения. */
+function runShellTaskAndWait(name: string, command: string, cfg: ToolsConfig): Promise<number | undefined> {
+  return new Promise((resolve, reject) => {
+    const sub = vscode.tasks.onDidEndTaskProcess((e) => {
+      if (e.execution.task.name === name && e.execution.task.source === "vg015-tools") {
+        sub.dispose();
+        resolve(e.exitCode);
+      }
+    });
+    void Promise.resolve(runShellTask(name, command, cfg)).catch((err) => {
+      sub.dispose();
+      reject(err);
+    });
+  });
+}
+
 function portOpen(port: number, host = "127.0.0.1", timeoutMs = 700): Promise<boolean> {
   return new Promise((resolve) => {
     const s = net.connect({ port, host });
@@ -111,7 +127,8 @@ export function activate(context: vscode.ExtensionContext): void {
           );
           return;
         }
-        await runShellTask("Сборка загрузчика", buildBootloaderCmd(cfg), cfg);
+        const buildExit = await runShellTaskAndWait("Сборка загрузчика", buildBootloaderCmd(cfg), cfg);
+        if (buildExit !== 0) return; /* ошибка уже показана обработчиком onDidEndTaskProcess */
         if (!(await ensureOpenOcd(cfg))) return;
         await runProcessTask("Прошивка загрузчика", cfg.gdbExe, gdbFlashBootloaderArgs(cfg), cfg);
       })

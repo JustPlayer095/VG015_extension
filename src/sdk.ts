@@ -86,6 +86,7 @@ export function downloadToFile(
           return discard(() => reject(new Error(`HTTP ${res.statusCode} for ${url}`)));
         }
         res.on("data", (chunk: Buffer) => onBytes?.(chunk.length));
+        file.on("error", (err) => discard(() => reject(err)));
         res.pipe(file);
         file.on("finish", () => file.close(() => resolve()));
       })
@@ -99,6 +100,17 @@ export function unzipTo(zipFile: string, targetDir: string): void {
   fs.rmSync(targetDir, { recursive: true, force: true });
   fs.mkdirSync(targetDir, { recursive: true });
   new AdmZip(zipFile).extractAllTo(targetDir, true);
+  /* gitflic может обернуть содержимое в одну корневую папку — поднимаем */
+  const entries = fs.readdirSync(targetDir);
+  if (entries.length === 1) {
+    const onlyDir = path.join(targetDir, entries[0]);
+    if (fs.statSync(onlyDir).isDirectory()) {
+      for (const name of fs.readdirSync(onlyDir)) {
+        fs.renameSync(path.join(onlyDir, name), path.join(targetDir, name));
+      }
+      fs.rmdirSync(onlyDir);
+    }
+  }
 }
 
 /* User-scope env через PowerShell — переживает перезапуск. */
