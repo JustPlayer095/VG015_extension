@@ -22,7 +22,9 @@ function makePart(c: ToolsConfig, dir: string, target?: string): string {
 }
 
 export function buildAppCmd(c: ToolsConfig): string {
-  return makePart(c, `${c.workspaceFolder}/${c.appDir}`);
+  /* Имя цели передаём всегда: прошивка ищет build/<appName>.bin,
+   * полагаться на дефолт makefile нельзя. */
+  return makePart(c, `${c.workspaceFolder}/${c.appDir}`, c.appName);
 }
 
 export function buildBootloaderCmd(c: ToolsConfig): string {

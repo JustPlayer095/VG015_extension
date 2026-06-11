@@ -31,10 +31,11 @@ const cfg: ToolsConfig = {
 };
 
 describe("command builders", () => {
-  it("buildAppCmd зовёт run_make.ps1 с папкой приложения", () => {
+  it("buildAppCmd зовёт run_make.ps1 с папкой приложения и именем цели", () => {
     const c = buildAppCmd(cfg);
     expect(c).toContain("run_make.ps1");
     expect(c).toContain("C:\\ws/vg015");
+    expect(c).toContain("-TargetName 'vg015'");
   });
 
   it("flashBootCmd: с buildBeforeFlash содержит make и boot.py", () => {
