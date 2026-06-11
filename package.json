@@ -1,0 +1,59 @@
+{
+  "name": "vg015-tools",
+  "displayName": "VG015 Tools",
+  "description": "Сборка, прошивка и SDK для K1921VG015 в один клик",
+  "version": "0.1.0",
+  "publisher": "kac",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other"],
+  "main": "./dist/extension.js",
+  "activationEvents": ["onView:vg015Tools"],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        { "id": "vg015-tools", "title": "VG015 Tools", "icon": "$(circuit-board)" }
+      ]
+    },
+    "views": {
+      "vg015-tools": [
+        { "id": "vg015Tools", "name": "VG015 Tools" }
+      ]
+    },
+    "commands": [
+      { "command": "vg015Tools.installSdk", "title": "VG015: Установить / обновить SDK" },
+      { "command": "vg015Tools.buildApp", "title": "VG015: Собрать приложение" },
+      { "command": "vg015Tools.flashBoot", "title": "VG015: Прошить через загрузчик" },
+      { "command": "vg015Tools.flashOsdp", "title": "VG015: Прошить по OSDP" },
+      { "command": "vg015Tools.flashBootloader", "title": "VG015: Собрать и прошить загрузчик" },
+      { "command": "vg015Tools.openocdToggle", "title": "VG015: OpenOCD старт/стоп" },
+      { "command": "vg015Tools.editSetting", "title": "VG015: Изменить настройку" },
+      { "command": "vg015Tools.refresh", "title": "VG015: Обновить панель" }
+    ],
+    "configuration": {
+      "title": "VG015 Tools",
+      "properties": {
+        "vg015-tools.appDir": { "type": "string", "default": "vg015", "description": "Папка проекта приложения относительно workspace" },
+        "vg015-tools.appName": { "type": "string", "default": "vg015", "description": "Имя выходного файла без расширения" },
+        "vg015-tools.buildBeforeFlash": { "type": "boolean", "default": true, "description": "Собирать приложение перед прошивкой" }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.js",
+    "watch": "node esbuild.js --watch",
+    "test": "vitest run",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@types/adm-zip": "^0.5.5",
+    "@vscode/vsce": "^3.0.0",
+    "esbuild": "^0.21.0",
+    "typescript": "^5.4.0",
+    "vitest": "^1.6.0"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.12"
+  }
+}
