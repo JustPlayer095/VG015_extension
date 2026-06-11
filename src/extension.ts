@@ -71,7 +71,12 @@ function withCfg(fn: (cfg: ToolsConfig) => unknown): () => unknown {
       );
       return;
     }
-    return fn(cfg);
+    /* ловим отказы async-обработчиков — иначе unhandled rejection */
+    return Promise.resolve(fn(cfg)).catch((err) =>
+      vscode.window.showErrorMessage(
+        `vg015-tools: ${err instanceof Error ? err.message : String(err)}`
+      )
+    );
   };
 }
 
