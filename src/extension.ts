@@ -10,7 +10,8 @@ import {
   gdbFlashBootloaderArgs,
   openocdCmd,
 } from "./actions";
-import { readConfig, setExtensionRoot, ToolsConfig, writeWorkprojectDefaults } from "./config";
+import { extensionRoot, readConfig, setExtensionRoot, ToolsConfig, writeWorkprojectDefaults } from "./config";
+import { isValidProjectName, scaffoldProject } from "./scaffold";
 import { installSdk } from "./sdk";
 import { Vg015Tree } from "./tree";
 
@@ -108,6 +109,21 @@ function requireDir(cfg: ToolsConfig, rel: string, hint: string): boolean {
     return false;
   }
   return true;
+}
+
+function gdbFlashElfArgs(elf: string): string[] {
+  return [
+    elf,
+    "-q",
+    "-batch",
+    "-ex=set confirm off",
+    "-ex=target extended-remote localhost:3333",
+    "-ex=monitor reset halt",
+    "-ex=load",
+    "-ex=monitor reset run",
+    "-ex=disconnect",
+    "-ex=quit",
+  ];
 }
 
 export function activate(context: vscode.ExtensionContext): void {
@@ -236,6 +252,52 @@ export function activate(context: vscode.ExtensionContext): void {
         "workproject-настройки созданы в .vscode/settings.json. Установи SDK, если ещё не стоит."
       );
     }),
+
+    vscode.commands.registerCommand("vg015Tools.newProject", async () => {
+      const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+      if (!root) {
+        void vscode.window.showErrorMessage("Открой папку (workspace), в ней будет создан проект");
+        return;
+      }
+      const name = await vscode.window.showInputBox({
+        prompt: "Имя проекта (латиница, цифры, -_)",
+        validateInput: (v) => (isValidProjectName(v) ? undefined : "Только A-Z, a-z, 0-9, -, _"),
+      });
+      if (!name) return;
+      try {
+        scaffoldProject(extensionRoot(), root, name);
+      } catch (err) {
+        void vscode.window.showErrorMessage(String(err instanceof Error ? err.message : err));
+        return;
+      }
+      const own = vscode.workspace.getConfiguration("vg015-tools");
+      await own.update("appDir", name, vscode.ConfigurationTarget.Workspace);
+      await own.update("appName", name, vscode.ConfigurationTarget.Workspace);
+      await writeWorkprojectDefaults();
+      tree.refresh();
+      void vscode.window.showInformationMessage(
+        `Проект ${name} создан. «Собрать приложение» уже нацелено на него.`
+      );
+    }),
+
+    vscode.commands.registerCommand(
+      "vg015Tools.flashBundledBootloader",
+      withCfg(async (cfg) => {
+        if (!cfg.gdbExe) {
+          void vscode.window.showErrorMessage(
+            "workproject.gdbExe пуст — установи SDK или укажи путь к gdb"
+          );
+          return;
+        }
+        const elf = path.join(extensionRoot(), "templates", "bootloader.elf");
+        if (!fs.existsSync(elf)) {
+          void vscode.window.showErrorMessage("В расширении нет templates/bootloader.elf");
+          return;
+        }
+        if (!(await ensureOpenOcd(cfg))) return;
+        await runProcessTask("Прошивка встроенного загрузчика", cfg.gdbExe, gdbFlashElfArgs(elf), cfg);
+      })
+    ),
 
     /* код возврата задач + автообновление дерева */
     vscode.tasks.onDidEndTaskProcess((e) => {

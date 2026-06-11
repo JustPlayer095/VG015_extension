@@ -13,10 +13,12 @@ interface ActionDef {
 
 const ACTIONS: ActionDef[] = [
   { label: "Установить / обновить SDK", icon: "cloud-download", command: "vg015Tools.installSdk", needsSdk: false },
+  { label: "Создать проект", icon: "new-folder", command: "vg015Tools.newProject", needsSdk: false },
   { label: "Собрать приложение", icon: "tools", command: "vg015Tools.buildApp", needsSdk: true },
   { label: "Прошить через загрузчик", icon: "arrow-up", command: "vg015Tools.flashBoot", needsSdk: true },
   { label: "Прошить по OSDP", icon: "radio-tower", command: "vg015Tools.flashOsdp", needsSdk: true },
   { label: "Собрать и прошить загрузчик", icon: "circuit-board", command: "vg015Tools.flashBootloader", needsSdk: true },
+  { label: "Прошить встроенный загрузчик", icon: "package", command: "vg015Tools.flashBundledBootloader", needsSdk: true },
   { label: "OpenOCD: старт / стоп", icon: "plug", command: "vg015Tools.openocdToggle", needsSdk: true },
 ];
 
