@@ -1,7 +1,200 @@
+import * as net from "net";
 import * as vscode from "vscode";
+import {
+  buildAppCmd,
+  buildBootloaderCmd,
+  flashBootCmd,
+  flashOsdpCmd,
+  gdbFlashBootloaderArgs,
+  openocdCmd,
+} from "./actions";
+import { readConfig, ToolsConfig } from "./config";
+import { installSdk } from "./sdk";
+import { Vg015Tree } from "./tree";
+
+function runShellTask(name: string, command: string, cfg: ToolsConfig): Thenable<vscode.TaskExecution> {
+  const task = new vscode.Task(
+    { type: "vg015-tools", task: name },
+    vscode.TaskScope.Workspace,
+    name,
+    "vg015-tools",
+    new vscode.ShellExecution(command, {
+      executable: "powershell",
+      shellArgs: ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command"],
+      cwd: cfg.workspaceFolder,
+    })
+  );
+  return vscode.tasks.executeTask(task);
+}
+
+function runProcessTask(name: string, exe: string, args: string[], cfg: ToolsConfig): Thenable<vscode.TaskExecution> {
+  const task = new vscode.Task(
+    { type: "vg015-tools", task: name },
+    vscode.TaskScope.Workspace,
+    name,
+    "vg015-tools",
+    new vscode.ProcessExecution(exe, args, { cwd: cfg.workspaceFolder })
+  );
+  return vscode.tasks.executeTask(task);
+}
+
+function portOpen(port: number, host = "127.0.0.1", timeoutMs = 700): Promise<boolean> {
+  return new Promise((resolve) => {
+    const s = net.connect({ port, host });
+    const done = (r: boolean) => {
+      s.destroy();
+      resolve(r);
+    };
+    s.once("connect", () => done(true));
+    s.once("error", () => done(false));
+    s.setTimeout(timeoutMs, () => done(false));
+  });
+}
+
+async function ensureOpenOcd(cfg: ToolsConfig): Promise<boolean> {
+  if (await portOpen(3333)) return true;
+  await runShellTask("openocd", openocdCmd(cfg), cfg);
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    if (await portOpen(3333)) return true;
+  }
+  void vscode.window.showErrorMessage("OpenOCD не поднялся (порт 3333 закрыт)");
+  return false;
+}
+
+function withCfg(fn: (cfg: ToolsConfig) => unknown): () => unknown {
+  return () => {
+    const cfg = readConfig();
+    if (!cfg) {
+      void vscode.window.showErrorMessage(
+        "vg015-tools: в workspace нет настроек workproject.*"
+      );
+      return;
+    }
+    return fn(cfg);
+  };
+}
 
 export function activate(context: vscode.ExtensionContext): void {
-  console.log("vg015-tools activated");
+  const tree = new Vg015Tree();
+  context.subscriptions.push(
+    vscode.window.registerTreeDataProvider("vg015Tools", tree),
+
+    vscode.commands.registerCommand("vg015Tools.refresh", () => tree.refresh()),
+
+    vscode.commands.registerCommand(
+      "vg015Tools.buildApp",
+      withCfg((cfg) => runShellTask("Сборка приложения", buildAppCmd(cfg), cfg))
+    ),
+
+    vscode.commands.registerCommand(
+      "vg015Tools.flashBoot",
+      withCfg((cfg) => runShellTask("Прошивка через загрузчик", flashBootCmd(cfg), cfg))
+    ),
+
+    vscode.commands.registerCommand(
+      "vg015Tools.flashOsdp",
+      withCfg((cfg) => runShellTask("Прошивка по OSDP", flashOsdpCmd(cfg), cfg))
+    ),
+
+    vscode.commands.registerCommand(
+      "vg015Tools.flashBootloader",
+      withCfg(async (cfg) => {
+        if (!cfg.gdbExe) {
+          void vscode.window.showErrorMessage(
+            "workproject.gdbExe пуст — установи SDK или укажи путь к gdb"
+          );
+          return;
+        }
+        await runShellTask("Сборка загрузчика", buildBootloaderCmd(cfg), cfg);
+        if (!(await ensureOpenOcd(cfg))) return;
+        await runProcessTask("Прошивка загрузчика", cfg.gdbExe, gdbFlashBootloaderArgs(cfg), cfg);
+      })
+    ),
+
+    vscode.commands.registerCommand(
+      "vg015Tools.openocdToggle",
+      withCfg(async (cfg) => {
+        if (await portOpen(3333)) {
+          const exec = vscode.tasks.taskExecutions.find(
+            (e) => e.task.name === "openocd"
+          );
+          if (exec) {
+            exec.terminate();
+            void vscode.window.showInformationMessage("OpenOCD остановлен");
+          } else {
+            void vscode.window.showWarningMessage(
+              "Порт 3333 занят, но задача openocd не наша — останови вручную"
+            );
+          }
+        } else {
+          await runShellTask("openocd", openocdCmd(cfg), cfg);
+        }
+      })
+    ),
+
+    vscode.commands.registerCommand("vg015Tools.installSdk", () =>
+      vscode.window.withProgress(
+        {
+          location: vscode.ProgressLocation.Notification,
+          title: "Установка SDK НИИЭТ",
+          cancellable: true,
+        },
+        async (progress, token) => {
+          try {
+            await installSdk({
+              report: (msg) => progress.report({ message: msg }),
+              cancelled: () => token.isCancellationRequested,
+            });
+            tree.refresh();
+            void vscode.window.showInformationMessage(
+              "SDK установлен. Перезапусти VS Code, чтобы окружение увидело переменные."
+            );
+          } catch (err) {
+            void vscode.window.showErrorMessage(
+              `Установка SDK: ${err instanceof Error ? err.message : String(err)}`
+            );
+          }
+        }
+      )
+    ),
+
+    vscode.commands.registerCommand(
+      "vg015Tools.editSetting",
+      async (key: string) => {
+        const own = vscode.workspace.getConfiguration("vg015-tools");
+        if (key === "buildBeforeFlash") {
+          await own.update(key, !own.get(key, true), vscode.ConfigurationTarget.Workspace);
+        } else {
+          const value = await vscode.window.showInputBox({
+            prompt: `vg015-tools.${key}`,
+            value: own.get(key, ""),
+          });
+          if (value !== undefined) {
+            await own.update(key, value, vscode.ConfigurationTarget.Workspace);
+          }
+        }
+        tree.refresh();
+      }
+    ),
+
+    /* код возврата задач + автообновление дерева */
+    vscode.tasks.onDidEndTaskProcess((e) => {
+      if (e.execution.task.source !== "vg015-tools") return;
+      if (e.exitCode !== undefined && e.exitCode !== 0 && e.execution.task.name !== "openocd") {
+        void vscode.window.showErrorMessage(
+          `«${e.execution.task.name}» завершилась с кодом ${e.exitCode}`
+        );
+      }
+      tree.refresh();
+    }),
+
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration("vg015-tools") || e.affectsConfiguration("workproject")) {
+        tree.refresh();
+      }
+    })
+  );
 }
 
 export function deactivate(): void {}
