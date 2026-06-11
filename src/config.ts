@@ -1,0 +1,65 @@
+import * as vscode from "vscode";
+export { expandVars } from "./expand";
+import { expandVars } from "./expand";
+
+export interface ToolsConfig {
+  workspaceFolder: string;
+  appDir: string;
+  appName: string;
+  buildBeforeFlash: boolean;
+  pythonExe: string;
+  gdbExe: string;
+  bootPort: string;
+  bootBaud: string;
+  bootTimeout: string;
+  osdpPort: string;
+  osdpBaud: string;
+  osdpAddr: string;
+  osdpFrag: string;
+  openocdInterfaceCfg: string;
+  openocdTargetCfg: string;
+  makeExe: string;
+  compilerPath: string;
+  openocdExe: string;
+}
+
+export function workspaceRoot(): string | undefined {
+  return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+}
+
+function wp(key: string, root: string): string {
+  const raw = vscode.workspace.getConfiguration("workproject").get<string>(key, "");
+  return expandVars(raw, process.env, root);
+}
+
+/* undefined => workspace не настроен (нет workproject.*) */
+export function readConfig(): ToolsConfig | undefined {
+  const root = workspaceRoot();
+  if (!root) return undefined;
+  const probe = vscode.workspace
+    .getConfiguration("workproject")
+    .inspect<string>("pythonExe");
+  if (!probe?.workspaceValue && !probe?.workspaceFolderValue) return undefined;
+
+  const own = vscode.workspace.getConfiguration("vg015-tools");
+  return {
+    workspaceFolder: root,
+    appDir: own.get("appDir", "vg015"),
+    appName: own.get("appName", "vg015"),
+    buildBeforeFlash: own.get("buildBeforeFlash", true),
+    pythonExe: wp("pythonExe", root) || "python",
+    gdbExe: wp("gdbExe", root),
+    bootPort: wp("bootPort", root) || "auto",
+    bootBaud: wp("bootBaud", root) || "115200",
+    bootTimeout: wp("bootTimeout", root) || "30",
+    osdpPort: wp("osdpPort", root) || "auto",
+    osdpBaud: wp("osdpBaud", root) || "115200",
+    osdpAddr: wp("osdpAddr", root) || "1",
+    osdpFrag: wp("osdpFrag", root) || "200",
+    openocdInterfaceCfg: wp("openocdInterfaceCfg", root),
+    openocdTargetCfg: wp("openocdTargetCfg", root),
+    makeExe: wp("makeExe", root),
+    compilerPath: wp("compilerPath", root),
+    openocdExe: wp("openocdExe", root),
+  };
+}
