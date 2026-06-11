@@ -27,7 +27,8 @@
       { "command": "vg015Tools.flashBootloader", "title": "VG015: Собрать и прошить загрузчик" },
       { "command": "vg015Tools.openocdToggle", "title": "VG015: OpenOCD старт/стоп" },
       { "command": "vg015Tools.editSetting", "title": "VG015: Изменить настройку" },
-      { "command": "vg015Tools.refresh", "title": "VG015: Обновить панель" }
+      { "command": "vg015Tools.refresh", "title": "VG015: Обновить панель" },
+      { "command": "vg015Tools.initWorkspace", "title": "VG015: Создать настройки workproject" }
     ],
     "configuration": {
       "title": "VG015 Tools",

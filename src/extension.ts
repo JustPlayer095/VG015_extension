@@ -8,7 +8,7 @@ import {
   gdbFlashBootloaderArgs,
   openocdCmd,
 } from "./actions";
-import { readConfig, ToolsConfig } from "./config";
+import { readConfig, ToolsConfig, writeWorkprojectDefaults } from "./config";
 import { installSdk } from "./sdk";
 import { Vg015Tree } from "./tree";
 
@@ -199,6 +199,18 @@ export function activate(context: vscode.ExtensionContext): void {
         tree.refresh();
       }
     ),
+
+    vscode.commands.registerCommand("vg015Tools.initWorkspace", async () => {
+      if (!vscode.workspace.workspaceFolders?.length) {
+        void vscode.window.showErrorMessage("Открой папку проекта (workspace) сначала");
+        return;
+      }
+      await writeWorkprojectDefaults();
+      tree.refresh();
+      void vscode.window.showInformationMessage(
+        "workproject-настройки созданы в .vscode/settings.json. Установи SDK, если ещё не стоит."
+      );
+    }),
 
     /* код возврата задач + автообновление дерева */
     vscode.tasks.onDidEndTaskProcess((e) => {

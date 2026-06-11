@@ -51,7 +51,13 @@ export class Vg015Tree implements vscode.TreeDataProvider<Node> {
         "Workspace не настроен: нет workproject.* в settings.json"
       );
       hint.iconPath = new vscode.ThemeIcon("warning");
-      return [hint];
+      const init = new Node("Создать настройки workproject");
+      init.iconPath = new vscode.ThemeIcon("gear");
+      init.command = {
+        command: "vg015Tools.initWorkspace",
+        title: "Создать настройки workproject",
+      };
+      return [hint, init];
     }
 
     const installed = sdkInstalled();

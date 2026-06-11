@@ -65,3 +65,42 @@ export function readConfig(): ToolsConfig | undefined {
     openocdExe: wp("openocdExe", root),
   };
 }
+
+/* Стандартный блок workproject.* для нового workspace. Пути инструментов —
+ * через ${env:...}: их заполняет установка SDK. */
+export const WORKPROJECT_DEFAULTS: Record<string, string> = {
+  makeExe: "${env:MAKE_EXE}",
+  compilerPath: "${env:COMPILER_PATH}",
+  prefix: "riscv64-unknown-elf-",
+  march: "rv32imfc_zicsr",
+  mabi: "ilp32f",
+  optimisation: "-O0",
+  openocdExe: "${env:OPENOCD_EXE}",
+  openocdScriptsRoot: "${env:OPENOCD_SCRIPTS_ROOT}",
+  openocdInterfaceCfg: "./interface/jlink.cfg",
+  openocdTargetCfg: "./target/k1921vg015.cfg",
+  openocdInitCmd: "init;halt",
+  gdbExe: "${env:GDB_EXE}",
+  objcopyExe: "${env:OBJCOPY_EXE}",
+  pythonExe: "python",
+  bootPort: "auto",
+  bootBaud: "115200",
+  bootTimeout: "30",
+  osdpPort: "auto",
+  osdpPortFilter: "CH340|CP210|FTDI|USB",
+  osdpBaud: "115200",
+  osdpAddr: "1",
+  osdpFrag: "200",
+};
+
+/* Пишет дефолты в .vscode/settings.json workspace, не трогая прочие ключи.
+ * Существующие workproject-значения не перезатирает. */
+export async function writeWorkprojectDefaults(): Promise<void> {
+  const cfg = vscode.workspace.getConfiguration("workproject");
+  for (const [key, value] of Object.entries(WORKPROJECT_DEFAULTS)) {
+    const cur = cfg.inspect<string>(key);
+    if (cur?.workspaceValue === undefined) {
+      await cfg.update(key, value, vscode.ConfigurationTarget.Workspace);
+    }
+  }
+}
