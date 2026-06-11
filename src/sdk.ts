@@ -67,7 +67,8 @@ export function downloadToFile(
       });
     };
     https
-      .get(url, (res) => {
+      /* gitflic отвечает 401 на запросы без User-Agent */
+      .get(url, { headers: { "User-Agent": "vg015-tools" } }, (res) => {
         if (
           res.statusCode &&
           res.statusCode >= 300 &&
