@@ -11,6 +11,7 @@ import {
   openocdCmd,
 } from "./actions";
 import { extensionRoot, readConfig, setExtensionRoot, ToolsConfig, writeWorkprojectDefaults } from "./config";
+import { listProjects } from "./projects";
 import { isValidProjectName, scaffoldProject } from "./scaffold";
 import { installSdk } from "./sdk";
 import { Vg015Tree } from "./tree";
@@ -126,6 +127,34 @@ function gdbFlashElfArgs(elf: string): string[] {
   ];
 }
 
+async function createProject(tree: Vg015Tree): Promise<string | undefined> {
+  const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  if (!root) {
+    void vscode.window.showErrorMessage("Открой папку (workspace), в ней будет создан проект");
+    return undefined;
+  }
+  const name = await vscode.window.showInputBox({
+    prompt: "Имя проекта (латиница, цифры, -_)",
+    validateInput: (v) => (isValidProjectName(v) ? undefined : "Только A-Z, a-z, 0-9, -, _"),
+  });
+  if (!name) return undefined;
+  try {
+    scaffoldProject(extensionRoot(), root, name);
+  } catch (err) {
+    void vscode.window.showErrorMessage(String(err instanceof Error ? err.message : err));
+    return undefined;
+  }
+  const own = vscode.workspace.getConfiguration("vg015-tools");
+  await own.update("appDir", name, vscode.ConfigurationTarget.Workspace);
+  await own.update("appName", name, vscode.ConfigurationTarget.Workspace);
+  await writeWorkprojectDefaults();
+  tree.refresh();
+  void vscode.window.showInformationMessage(
+    `Проект ${name} создан. «Собрать приложение» уже нацелено на него.`
+  );
+  return name;
+}
+
 export function activate(context: vscode.ExtensionContext): void {
   setExtensionRoot(context.extensionPath);
   const tree = new Vg015Tree();
@@ -222,24 +251,13 @@ export function activate(context: vscode.ExtensionContext): void {
       )
     ),
 
-    vscode.commands.registerCommand(
-      "vg015Tools.editSetting",
-      async (key: string) => {
-        const own = vscode.workspace.getConfiguration("vg015-tools");
-        if (key === "buildBeforeFlash") {
-          await own.update(key, !own.get(key, true), vscode.ConfigurationTarget.Workspace);
-        } else {
-          const value = await vscode.window.showInputBox({
-            prompt: `vg015-tools.${key}`,
-            value: own.get(key, ""),
-          });
-          if (value !== undefined) {
-            await own.update(key, value, vscode.ConfigurationTarget.Workspace);
-          }
-        }
+    vscode.commands.registerCommand("vg015Tools.editSetting", async (key: string) => {
+      const own = vscode.workspace.getConfiguration("vg015-tools");
+      if (key === "buildBeforeFlash") {
+        await own.update(key, !own.get(key, true), vscode.ConfigurationTarget.Workspace);
         tree.refresh();
       }
-    ),
+    }),
 
     vscode.commands.registerCommand("vg015Tools.initWorkspace", async () => {
       if (!vscode.workspace.workspaceFolders?.length) {
@@ -253,31 +271,28 @@ export function activate(context: vscode.ExtensionContext): void {
       );
     }),
 
-    vscode.commands.registerCommand("vg015Tools.newProject", async () => {
+    vscode.commands.registerCommand("vg015Tools.newProject", () => createProject(tree)),
+
+    vscode.commands.registerCommand("vg015Tools.selectProject", async () => {
       const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
       if (!root) {
-        void vscode.window.showErrorMessage("Открой папку (workspace), в ней будет создан проект");
+        void vscode.window.showErrorMessage("Открой папку (workspace) сначала");
         return;
       }
-      const name = await vscode.window.showInputBox({
-        prompt: "Имя проекта (латиница, цифры, -_)",
-        validateInput: (v) => (isValidProjectName(v) ? undefined : "Только A-Z, a-z, 0-9, -, _"),
+      const CREATE = "➕ Создать проект…";
+      const projects = listProjects(root);
+      const pick = await vscode.window.showQuickPick([...projects, CREATE], {
+        placeHolder: "Активный проект",
       });
-      if (!name) return;
-      try {
-        scaffoldProject(extensionRoot(), root, name);
-      } catch (err) {
-        void vscode.window.showErrorMessage(String(err instanceof Error ? err.message : err));
+      if (!pick) return;
+      if (pick === CREATE) {
+        await createProject(tree);
         return;
       }
       const own = vscode.workspace.getConfiguration("vg015-tools");
-      await own.update("appDir", name, vscode.ConfigurationTarget.Workspace);
-      await own.update("appName", name, vscode.ConfigurationTarget.Workspace);
-      await writeWorkprojectDefaults();
+      await own.update("appDir", pick, vscode.ConfigurationTarget.Workspace);
+      await own.update("appName", pick, vscode.ConfigurationTarget.Workspace);
       tree.refresh();
-      void vscode.window.showInformationMessage(
-        `Проект ${name} создан. «Собрать приложение» уже нацелено на него.`
-      );
     }),
 
     vscode.commands.registerCommand(
