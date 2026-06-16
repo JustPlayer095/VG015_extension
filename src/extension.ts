@@ -127,6 +127,13 @@ function gdbFlashElfArgs(elf: string): string[] {
   ];
 }
 
+/* Активный проект = appDir; appName держим равным ему (его читает сборка). */
+async function setActiveProject(name: string): Promise<void> {
+  const own = vscode.workspace.getConfiguration("vg015-tools");
+  await own.update("appDir", name, vscode.ConfigurationTarget.Workspace);
+  await own.update("appName", name, vscode.ConfigurationTarget.Workspace);
+}
+
 async function createProject(tree: Vg015Tree): Promise<string | undefined> {
   const root = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
   if (!root) {
@@ -144,9 +151,7 @@ async function createProject(tree: Vg015Tree): Promise<string | undefined> {
     void vscode.window.showErrorMessage(String(err instanceof Error ? err.message : err));
     return undefined;
   }
-  const own = vscode.workspace.getConfiguration("vg015-tools");
-  await own.update("appDir", name, vscode.ConfigurationTarget.Workspace);
-  await own.update("appName", name, vscode.ConfigurationTarget.Workspace);
+  await setActiveProject(name);
   await writeWorkprojectDefaults();
   tree.refresh();
   void vscode.window.showInformationMessage(
@@ -289,9 +294,7 @@ export function activate(context: vscode.ExtensionContext): void {
         await createProject(tree);
         return;
       }
-      const own = vscode.workspace.getConfiguration("vg015-tools");
-      await own.update("appDir", pick, vscode.ConfigurationTarget.Workspace);
-      await own.update("appName", pick, vscode.ConfigurationTarget.Workspace);
+      await setActiveProject(pick);
       tree.refresh();
     }),
 
