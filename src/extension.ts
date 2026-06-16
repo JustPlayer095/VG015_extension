@@ -12,7 +12,7 @@ import { extensionRoot, readConfig, setExtensionRoot, ToolsConfig, writeWorkproj
 import { listProjects } from "./projects";
 import { isValidProjectName, scaffoldProject } from "./scaffold";
 import { installSdk } from "./sdk";
-import { Vg015Tree } from "./tree";
+import { INTERFACES, Vg015Tree } from "./tree";
 
 function runShellTask(name: string, command: string, cfg: ToolsConfig): Thenable<vscode.TaskExecution> {
   const task = new vscode.Task(
@@ -260,6 +260,18 @@ export function activate(context: vscode.ExtensionContext): void {
         return;
       }
       await setActiveProject(pick);
+      tree.refresh();
+    }),
+
+    vscode.commands.registerCommand("vg015Tools.selectInterface", async () => {
+      const pick = await vscode.window.showQuickPick(
+        INTERFACES.map((i) => ({ label: i.label, description: i.cfg, cfg: i.cfg })),
+        { placeHolder: "Интерфейс OpenOCD" }
+      );
+      if (!pick) return;
+      await vscode.workspace
+        .getConfiguration("workproject")
+        .update("openocdInterfaceCfg", pick.cfg, vscode.ConfigurationTarget.Workspace);
       tree.refresh();
     }),
 

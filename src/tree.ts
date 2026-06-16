@@ -25,6 +25,13 @@ const ACTIONS: ActionDef[] = [
   { label: "OpenOCD: старт / стоп", icon: "plug", command: "vg015Tools.openocdToggle", group: "Сервис", needsSdk: true, needsProject: false },
 ];
 
+/* Пресеты интерфейса OpenOCD для строки настройки. cfg — значение
+ * workproject.openocdInterfaceCfg относительно OPENOCD_SCRIPTS_ROOT. */
+export const INTERFACES: { label: string; cfg: string }[] = [
+  { label: "jlink", cfg: "./interface/jlink.cfg" },
+  { label: "onboard_ftdi", cfg: "./interface/onboard_ftdi.cfg" },
+];
+
 class Node extends vscode.TreeItem {
   children: Node[] = [];
 }
@@ -103,7 +110,16 @@ export class Vg015Tree implements vscode.TreeDataProvider<Node> {
       title: "Собирать перед прошивкой",
       arguments: ["buildBeforeFlash"],
     };
-    settings.children = [toggle];
+    /* Интерфейс OpenOCD: показываем имя пресета по текущему cfg, иначе сырой путь. */
+    const ifaceCfg = cfg.openocdInterfaceCfg;
+    const ifaceLabel = INTERFACES.find((i) => i.cfg === ifaceCfg)?.label ?? ifaceCfg;
+    const iface = new Node(`Интерфейс OpenOCD: ${ifaceLabel}`);
+    iface.iconPath = new vscode.ThemeIcon("plug");
+    iface.command = {
+      command: "vg015Tools.selectInterface",
+      title: "Интерфейс OpenOCD",
+    };
+    settings.children = [toggle, iface];
 
     /* Сервис: строка «Скрипты» с индикатором дрейфа от встроенных. */
     const src = cfg.scripts.source;
