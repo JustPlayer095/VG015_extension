@@ -4,10 +4,8 @@ import * as path from "path";
 import * as vscode from "vscode";
 import {
   buildAppCmd,
-  buildBootloaderCmd,
   flashBootCmd,
   flashOsdpCmd,
-  gdbFlashBootloaderArgs,
   openocdCmd,
 } from "./actions";
 import { extensionRoot, readConfig, setExtensionRoot, ToolsConfig, writeWorkprojectDefaults } from "./config";
@@ -40,22 +38,6 @@ function runProcessTask(name: string, exe: string, args: string[], cfg: ToolsCon
     new vscode.ProcessExecution(exe, args, { cwd: cfg.workspaceFolder })
   );
   return vscode.tasks.executeTask(task);
-}
-
-/* executeTask резолвится на СТАРТЕ задачи; для цепочек ждём завершения. */
-function runShellTaskAndWait(name: string, command: string, cfg: ToolsConfig): Promise<number | undefined> {
-  return new Promise((resolve, reject) => {
-    const sub = vscode.tasks.onDidEndTaskProcess((e) => {
-      if (e.execution.task.name === name && e.execution.task.source === "vg015-tools") {
-        sub.dispose();
-        resolve(e.exitCode);
-      }
-    });
-    void Promise.resolve(runShellTask(name, command, cfg)).catch((err) => {
-      sub.dispose();
-      reject(err);
-    });
-  });
 }
 
 function portOpen(port: number, host = "127.0.0.1", timeoutMs = 700): Promise<boolean> {
@@ -189,23 +171,6 @@ export function activate(context: vscode.ExtensionContext): void {
       withCfg((cfg) => {
         if (cfg.buildBeforeFlash && !requireDir(cfg, cfg.appDir, "Проверь настройку «Папка приложения» или открой проект прошивки.")) return;
         return runShellTask("Прошивка по OSDP", flashOsdpCmd(cfg), cfg);
-      })
-    ),
-
-    vscode.commands.registerCommand(
-      "vg015Tools.flashBootloader",
-      withCfg(async (cfg) => {
-        if (!cfg.gdbExe) {
-          void vscode.window.showErrorMessage(
-            "workproject.gdbExe пуст — установи SDK или укажи путь к gdb"
-          );
-          return;
-        }
-        if (!requireDir(cfg, "bootloader", "Сборка загрузчика возможна только в проекте прошивки.")) return;
-        const buildExit = await runShellTaskAndWait("Сборка загрузчика", buildBootloaderCmd(cfg), cfg);
-        if (buildExit !== 0) return; /* ошибка уже показана обработчиком onDidEndTaskProcess */
-        if (!(await ensureOpenOcd(cfg))) return;
-        await runProcessTask("Прошивка загрузчика", cfg.gdbExe, gdbFlashBootloaderArgs(cfg), cfg);
       })
     ),
 

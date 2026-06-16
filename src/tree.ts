@@ -9,21 +9,20 @@ interface ActionDef {
   label: string;
   icon: string;
   command: string;
-  group: "Сборка" | "Прошивка" | "Отладка" | "Сервис";
+  group: "Сборка" | "Прошивка" | "Сервис";
   needsSdk: boolean;
   needsProject: boolean;
 }
 
-const GROUP_ORDER: ActionDef["group"][] = ["Сборка", "Прошивка", "Отладка"];
+const GROUP_ORDER: ActionDef["group"][] = ["Сборка", "Прошивка"];
 
 const ACTIONS: ActionDef[] = [
   { label: "Собрать приложение", icon: "tools", command: "vg015Tools.buildApp", group: "Сборка", needsSdk: true, needsProject: true },
   { label: "Через загрузчик", icon: "arrow-up", command: "vg015Tools.flashBoot", group: "Прошивка", needsSdk: true, needsProject: true },
   { label: "По OSDP", icon: "radio-tower", command: "vg015Tools.flashOsdp", group: "Прошивка", needsSdk: true, needsProject: true },
   { label: "Встроенный загрузчик", icon: "package", command: "vg015Tools.flashBundledBootloader", group: "Прошивка", needsSdk: true, needsProject: false },
-  { label: "Собрать и прошить загрузчик", icon: "circuit-board", command: "vg015Tools.flashBootloader", group: "Отладка", needsSdk: true, needsProject: false },
-  { label: "OpenOCD: старт / стоп", icon: "plug", command: "vg015Tools.openocdToggle", group: "Отладка", needsSdk: true, needsProject: false },
   { label: "Установить / обновить SDK", icon: "cloud-download", command: "vg015Tools.installSdk", group: "Сервис", needsSdk: false, needsProject: false },
+  { label: "OpenOCD: старт / стоп", icon: "plug", command: "vg015Tools.openocdToggle", group: "Сервис", needsSdk: true, needsProject: false },
 ];
 
 class Node extends vscode.TreeItem {

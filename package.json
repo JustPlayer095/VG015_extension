@@ -24,7 +24,6 @@
       { "command": "vg015Tools.buildApp", "title": "VG015: Собрать приложение" },
       { "command": "vg015Tools.flashBoot", "title": "VG015: Прошить через загрузчик" },
       { "command": "vg015Tools.flashOsdp", "title": "VG015: Прошить по OSDP" },
-      { "command": "vg015Tools.flashBootloader", "title": "VG015: Собрать и прошить загрузчик" },
       { "command": "vg015Tools.openocdToggle", "title": "VG015: OpenOCD старт/стоп" },
       { "command": "vg015Tools.editSetting", "title": "VG015: Изменить настройку" },
       { "command": "vg015Tools.refresh", "title": "VG015: Обновить панель" },

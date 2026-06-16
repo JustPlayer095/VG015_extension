@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAppCmd, flashBootCmd, flashOsdpCmd, gdbFlashBootloaderArgs } from "./actions";
+import { buildAppCmd, flashBootCmd, flashOsdpCmd } from "./actions";
 import type { ToolsConfig } from "./config";
 
 const cfg: ToolsConfig = {
@@ -54,12 +54,6 @@ describe("command builders", () => {
     const c = flashOsdpCmd(cfg);
     expect(c).toContain("osdp_filetransfer.py");
     expect(c).toContain("COM5");
-  });
-
-  it("gdbFlashBootloaderArgs: elf и load в батче", () => {
-    const a = gdbFlashBootloaderArgs(cfg);
-    expect(a[0]).toContain("bootloader.elf");
-    expect(a).toContain("-ex=load");
   });
 
   it("апостроф в пути экранируется удвоением", () => {
