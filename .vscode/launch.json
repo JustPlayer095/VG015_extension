@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Extension Dev Host",
+      "type": "extensionHost",
+      "request": "launch",
+      "args": [
+        "--extensionDevelopmentPath=${workspaceFolder}",
+        "C:\\_WORKSPACE\\WORKPROJECT"
+      ],
+      "preLaunchTask": null
+    }
+  ]
+}
