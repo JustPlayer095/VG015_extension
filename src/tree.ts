@@ -14,7 +14,7 @@ interface ActionDef {
   needsProject: boolean;
 }
 
-const GROUP_ORDER: ActionDef["group"][] = ["Сборка", "Прошивка", "Отладка", "Сервис"];
+const GROUP_ORDER: ActionDef["group"][] = ["Сборка", "Прошивка", "Отладка"];
 
 const ACTIONS: ActionDef[] = [
   { label: "Собрать приложение", icon: "tools", command: "vg015Tools.buildApp", group: "Сборка", needsSdk: true, needsProject: true },
@@ -137,14 +137,19 @@ export class Vg015Tree implements vscode.TreeDataProvider<Node> {
     const scriptsNode = new Node(`Скрипты: ${srcLabel}${drift}`);
     scriptsNode.iconPath = new vscode.ThemeIcon("file-code");
 
+    /* Сервис: SDK-действия + строка «Скрипты». Группа «Сервис» не в GROUP_ORDER,
+     * собираем её действия напрямую из ACTIONS тем же фильтром видимости. */
     const service = new Node("Сервис", vscode.TreeItemCollapsibleState.Expanded);
-    const sdkGroup = groups.find((g) => g.label === "Сервис");
-    /* SDK-действие попало в groups как группа «Сервис»; переносим его детей
-     * сюда вместе со строкой «Скрипты», а отдельную группу убираем из списка. */
-    const serviceActions = sdkGroup ? sdkGroup.children : [];
+    const serviceActions = ACTIONS.filter(
+      (a) => a.group === "Сервис" && (installed || !a.needsSdk) && (projectExists || !a.needsProject)
+    ).map((a) => {
+      const item = new Node(a.label);
+      item.iconPath = new vscode.ThemeIcon(a.icon);
+      item.command = { command: a.command, title: a.label };
+      return item;
+    });
     service.children = [...serviceActions, scriptsNode];
-    const actionGroups = groups.filter((g) => g.label !== "Сервис");
 
-    return [projectRow, status, ...actionGroups, settings, service];
+    return [projectRow, status, ...groups, settings, service];
   }
 }
