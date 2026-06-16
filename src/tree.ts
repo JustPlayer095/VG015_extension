@@ -3,31 +3,27 @@ import * as fs from "fs";
 import * as vscode from "vscode";
 import { readConfig, extensionRoot } from "./config";
 import { sdkInstalled } from "./sdk";
+import { isProject } from "./projects";
 
 interface ActionDef {
   label: string;
   icon: string;
   command: string;
+  group: "Сборка" | "Прошивка" | "Отладка" | "Сервис";
   needsSdk: boolean;
+  needsProject: boolean;
 }
 
+const GROUP_ORDER: ActionDef["group"][] = ["Сборка", "Прошивка", "Отладка", "Сервис"];
+
 const ACTIONS: ActionDef[] = [
-  { label: "Установить / обновить SDK", icon: "cloud-download", command: "vg015Tools.installSdk", needsSdk: false },
-  { label: "Создать проект", icon: "new-folder", command: "vg015Tools.newProject", needsSdk: false },
-  { label: "Собрать приложение", icon: "tools", command: "vg015Tools.buildApp", needsSdk: true },
-  { label: "Прошить через загрузчик", icon: "arrow-up", command: "vg015Tools.flashBoot", needsSdk: true },
-  { label: "Прошить по OSDP", icon: "radio-tower", command: "vg015Tools.flashOsdp", needsSdk: true },
-  { label: "Собрать и прошить загрузчик", icon: "circuit-board", command: "vg015Tools.flashBootloader", needsSdk: true },
-  { label: "Прошить встроенный загрузчик", icon: "package", command: "vg015Tools.flashBundledBootloader", needsSdk: true },
-  { label: "OpenOCD: старт / стоп", icon: "plug", command: "vg015Tools.openocdToggle", needsSdk: true },
-];
-
-type SettingKey = "appDir" | "appName" | "buildBeforeFlash";
-
-const SETTINGS: { key: SettingKey; label: string }[] = [
-  { key: "appDir", label: "Папка приложения" },
-  { key: "appName", label: "Имя бинаря" },
-  { key: "buildBeforeFlash", label: "Собирать перед прошивкой" },
+  { label: "Собрать приложение", icon: "tools", command: "vg015Tools.buildApp", group: "Сборка", needsSdk: true, needsProject: true },
+  { label: "Через загрузчик", icon: "arrow-up", command: "vg015Tools.flashBoot", group: "Прошивка", needsSdk: true, needsProject: true },
+  { label: "По OSDP", icon: "radio-tower", command: "vg015Tools.flashOsdp", group: "Прошивка", needsSdk: true, needsProject: true },
+  { label: "Встроенный загрузчик", icon: "package", command: "vg015Tools.flashBundledBootloader", group: "Прошивка", needsSdk: true, needsProject: false },
+  { label: "Собрать и прошить загрузчик", icon: "circuit-board", command: "vg015Tools.flashBootloader", group: "Отладка", needsSdk: true, needsProject: false },
+  { label: "OpenOCD: старт / стоп", icon: "plug", command: "vg015Tools.openocdToggle", group: "Отладка", needsSdk: true, needsProject: false },
+  { label: "Установить / обновить SDK", icon: "cloud-download", command: "vg015Tools.installSdk", group: "Сервис", needsSdk: false, needsProject: false },
 ];
 
 class Node extends vscode.TreeItem {
@@ -65,43 +61,57 @@ export class Vg015Tree implements vscode.TreeDataProvider<Node> {
     }
 
     const installed = sdkInstalled();
+    const own = vscode.workspace.getConfiguration("vg015-tools");
+    const appDir = own.get<string>("appDir", "");
+    const projectExists = !!appDir && isProject(cfg.workspaceFolder, appDir);
 
-    const actions = new Node("Действия", vscode.TreeItemCollapsibleState.Expanded);
-    actions.children = ACTIONS.filter((a) => installed || !a.needsSdk).map(
-      (a) => {
+    /* Строка активного проекта — точка входа в выбор/создание проекта. */
+    const projectRow = new Node(`Проект: ${projectExists ? appDir : "не выбран"}`);
+    projectRow.iconPath = new vscode.ThemeIcon(projectExists ? "folder-active" : "folder");
+    projectRow.command = {
+      command: "vg015Tools.selectProject",
+      title: "Выбрать проект",
+    };
+
+    const status = new Node(`SDK: ${installed ? "установлен" : "не найден"}`);
+    status.iconPath = new vscode.ThemeIcon(installed ? "check" : "circle-slash");
+
+    /* Группы действий с фильтром видимости: SDK-зависимые скрыты без SDK,
+     * проектные — без активного проекта. Пустая группа не рендерится. */
+    const groups: Node[] = [];
+    for (const g of GROUP_ORDER) {
+      const visible = ACTIONS.filter(
+        (a) => a.group === g && (installed || !a.needsSdk) && (projectExists || !a.needsProject)
+      );
+      if (!visible.length) continue;
+      const groupNode = new Node(g, vscode.TreeItemCollapsibleState.Expanded);
+      groupNode.children = visible.map((a) => {
         const item = new Node(a.label);
         item.iconPath = new vscode.ThemeIcon(a.icon);
         item.command = { command: a.command, title: a.label };
         return item;
-      }
-    );
+      });
+      groups.push(groupNode);
+    }
 
-    const own = vscode.workspace.getConfiguration("vg015-tools");
+    /* Настройки: остался только тумблер «Собирать перед прошивкой». */
     const settings = new Node("Настройки", vscode.TreeItemCollapsibleState.Expanded);
-    settings.children = SETTINGS.map((s) => {
-      const value = own.get(s.key);
-      const item = new Node(`${s.label}: ${value}`);
-      item.iconPath = new vscode.ThemeIcon("settings-gear");
-      item.command = {
-        command: "vg015Tools.editSetting",
-        title: s.label,
-        arguments: [s.key],
-      };
-      return item;
-    });
+    const buildBefore = own.get("buildBeforeFlash", true);
+    const toggle = new Node(`Собирать перед прошивкой: ${buildBefore ? "вкл" : "выкл"}`);
+    toggle.iconPath = new vscode.ThemeIcon("settings-gear");
+    toggle.command = {
+      command: "vg015Tools.editSetting",
+      title: "Собирать перед прошивкой",
+      arguments: ["buildBeforeFlash"],
+    };
+    settings.children = [toggle];
 
-    const status = new Node(
-      `SDK: ${installed ? "установлен" : "не найден"}`,
-      vscode.TreeItemCollapsibleState.None
-    );
-    status.iconPath = new vscode.ThemeIcon(installed ? "check" : "circle-slash");
-
+    /* Сервис: строка «Скрипты» с индикатором дрейфа от встроенных. */
     const src = cfg.scripts.source;
     const srcLabel =
       src === "workspace" ? "workspace" : src === "bundled" ? "встроенные" : "смешанные";
     let drift = "";
     if (src !== "bundled") {
-      /* workspace-скрипт отличается от встроенного -> сигнал обновить VSIX */
       try {
         const pairs: [string, string][] = [
           [cfg.scripts.runMakePs1, "run_make.ps1"],
@@ -127,6 +137,14 @@ export class Vg015Tree implements vscode.TreeDataProvider<Node> {
     const scriptsNode = new Node(`Скрипты: ${srcLabel}${drift}`);
     scriptsNode.iconPath = new vscode.ThemeIcon("file-code");
 
-    return [actions, settings, status, scriptsNode];
+    const service = new Node("Сервис", vscode.TreeItemCollapsibleState.Expanded);
+    const sdkGroup = groups.find((g) => g.label === "Сервис");
+    /* SDK-действие попало в groups как группа «Сервис»; переносим его детей
+     * сюда вместе со строкой «Скрипты», а отдельную группу убираем из списка. */
+    const serviceActions = sdkGroup ? sdkGroup.children : [];
+    service.children = [...serviceActions, scriptsNode];
+    const actionGroups = groups.filter((g) => g.label !== "Сервис");
+
+    return [projectRow, status, ...actionGroups, settings, service];
   }
 }
